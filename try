@@ -1,13 +1,21 @@
 #!/usr/bin/env bash
-# Build everything and start Oblio with the shell in it: ./try
+# Build everything and start Oblio in a window:    ./try
+# Build what changed and swap it in while it runs:  ./try again     (terminals and other Qt 6 apps stay open)
 set -e
 here=$(dirname "$(readlink -f "$0")")
 (cd "$here" && cargo build)
 cd "$here/../oblio-compositor" && cargo build
+
+case "$1" in
+    '') ;;
+    # oblio-session starts the new one, and the shell with it.
+    again) pkill -u "$USER" -x oblio-composito || echo "Oblio isn't running: start it with ./try"; exit ;;
+    *) echo "usage: ./try [again]" >&2; exit 1 ;;
+esac
 
 # Only because this runs inside another desktop: a browser like Firefox or Zen opens its window where it's running already, and
 # that's outside Oblio. With a profile of its own it doesn't.
 export XRE_PROFILE_PATH="$here/target/browser"
 mkdir -p "$XRE_PROFILE_PATH"
 
-exec target/debug/oblio-compositor "$here/target/debug/oblio-shell"
+exec target/debug/oblio-session target/debug/oblio-compositor "$here/target/debug/oblio-shell"
