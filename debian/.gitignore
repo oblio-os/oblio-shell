@@ -1,0 +1,7 @@
+cargo-home/
+files
+*.substvars
+*.debhelper*
+debhelper-build-stamp
+/oblio-shell/
+/oblio-desktop/

@@ -1,0 +1,24 @@
+#!/usr/bin/make -f
+# Cargo downloads the libraries that Cargo.lock names, and checks each one against its checksum there.
+export CARGO_HOME = $(CURDIR)/debian/cargo-home
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+
+override_dh_auto_build:
+	cargo build --release --locked
+
+override_dh_auto_test:
+	cargo test --release --locked
+
+override_dh_auto_clean:
+
+# there's nothing in them: Rust keeps no debug information in a release
+override_dh_strip:
+	dh_strip --no-automatic-dbgsym
+
+# every file gets the changelog's date: any copy of the source builds the same packages
+execute_before_dh_builddeb:
+	for p in $$(dh_listpackages); do find debian/$$p -exec touch -h -d @$(SOURCE_DATE_EPOCH) {} +; done

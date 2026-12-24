@@ -1,0 +1,28 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Oblio's desktop.
+#   oblio-desktop            start it, from a text screen
+#   oblio-desktop restart    start the compositor and the shell again, for a new version of them.
+#                            Terminals and other Qt 6 apps stay open, other apps close
+#   oblio-desktop stop       end it, with everything that's open in it
+
+parts=/usr/libexec/oblio
+log=${XDG_STATE_HOME:-$HOME/.local/state}/oblio/desktop.log
+# The system keeps only the first 15 letters of a program's name.
+running() { pgrep -u "$(id -u)" -x "$1" >/dev/null; }
+
+case "${1:-}" in
+    '')
+        if running oblio-session; then echo "Oblio's desktop is running already." >&2; exit 1; fi
+        mkdir -p "${log%/*}"
+        cd || exit
+        exec "$parts/oblio-session" "$parts/oblio-compositor" "$parts/oblio-shell" 2>"$log" ;;
+    # oblio-session starts them again.
+    restart) running oblio-session || { echo "Oblio's desktop isn't running." >&2; exit 1; }
+        pkill -u "$(id -u)" -x oblio-composito ;;
+    # The others end with it.
+    stop) pkill -u "$(id -u)" -x oblio-session || { echo "Oblio's desktop isn't running." >&2; exit 1; } ;;
+    -h | --help) sed -n '4,8p' "$0" | sed 's/^# \{0,1\}//' ;;
+    *) echo "unknown option: $1 (oblio-desktop --help)" >&2; exit 1 ;;
+esac

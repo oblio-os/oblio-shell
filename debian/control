@@ -1,0 +1,29 @@
+Source: oblio-shell
+Section: x11
+Priority: optional
+Maintainer: tudorblank <118472364+tudorblank@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), cargo (>= 1.88), rustc (>= 1.88),
+ fonts-dejavu-core, libxkbcommon-dev, pkgconf
+Standards-Version: 4.7.2
+Homepage: https://github.com/oblio-os/oblio-shell
+Rules-Requires-Root: no
+
+Package: oblio-shell
+Architecture: amd64
+Depends: ${misc:Depends}, ${shlibs:Depends}
+Description: Oblio's shell: what you see on the desktop besides windows
+ The background with its menu, the bar and the dock. It's a normal program
+ that runs on Oblio's compositor.
+ .
+ Install oblio-desktop to get everything that belongs with it.
+
+Package: oblio-desktop
+Architecture: all
+Depends: ${misc:Depends}, oblio-compositor, oblio-shell, adwaita-icon-theme,
+ dolphin, fonts-inter, konsole, procps, qt6-svg-plugins, qt6-wayland, udisks2
+Description: Oblio's desktop
+ The compositor, the shell, and what they need to be useful: a font, mouse
+ cursors, a terminal and a file manager. Log in on the text screen and type
+ oblio-desktop to start it.
+ .
+ A work in progress, in an unstable state.

@@ -1,0 +1,25 @@
+.TH OBLIO-DESKTOP 1 2026-12-24 Oblio
+.SH NAME
+oblio-desktop \- start Oblio's desktop
+.SH SYNOPSIS
+.B oblio-desktop
+.RB [ restart | stop ]
+.SH DESCRIPTION
+Without anything after it, it starts the desktop on the text screen you're
+logged in on.
+.TP
+.B restart
+starts the compositor and the shell again, for a new version of them.
+Terminals and other apps made with Qt 6 stay open; other apps close.
+.TP
+.B stop
+ends the desktop, with everything that's open in it.
+.PP
+If it's stuck, press Ctrl+Alt+F2, log in there and use one of these.
+.SH FILES
+.TP
+.I ~/.config/oblio/desktop-settings.toml
+How the desktop looks and behaves.
+.TP
+.I ~/.local/state/oblio/desktop.log
+What went wrong since it started.
