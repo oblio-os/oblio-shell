@@ -18,6 +18,8 @@ mod wayland;
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
+    // The system names us after the file we came from, and an older one of us, that `oblio-session` went back to, has none.
+    let _ = rustix::thread::set_name(c"oblio-shell");
     match shell::Shell::run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {

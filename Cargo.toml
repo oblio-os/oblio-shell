@@ -7,7 +7,7 @@ license = "GPL-3.0-or-later"
 [dependencies]
 cosmic-text = "0.19"
 resvg = { version = "0.51", default-features = false }
-rustix = { version = "1", features = ["fs"] }
+rustix = { version = "1", features = ["fs", "thread"] }
 smithay-client-toolkit = { version = "0.21", default-features = false, features = ["calloop", "xkbcommon"] }
 toml_edit = "0.25"
 
