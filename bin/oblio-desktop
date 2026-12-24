@@ -6,23 +6,81 @@
 #   oblio-desktop restart    start the compositor and the shell again, for a new version of them.
 #                            Terminals and other Qt 6 apps stay open, other apps close
 #   oblio-desktop stop       end it, with everything that's open in it
+#
+# To work on the desktop itself:
+#   oblio-desktop try [FOLDER]    build oblio-compositor and oblio-shell from FOLDER (~/oblio), or the one that's there,
+#                                 and use them from now on. If they don't work, the last ones that did come back
+#   oblio-desktop official        use the ones that came with Oblio again. Your code stays where it is
 
-parts=/usr/libexec/oblio
+official=/usr/libexec/oblio
+# What you built goes here, next to the official ones and never over them. oblio-session starts these first.
+mine=${XDG_DATA_HOME:-$HOME/.local/share}/oblio/desktop
 log=${XDG_STATE_HOME:-$HOME/.local/state}/oblio/desktop.log
+
+die() { echo "$*" >&2; exit 1; }
 # The system keeps only the first 15 letters of a program's name.
-running() { pgrep -u "$(id -u)" -x "$1" >/dev/null; }
+pid_of() { pgrep -u "$(id -u)" -x "$(echo "$1" | cut -c1-15)" | head -n1; }
+stop() { pkill -u "$(id -u)" -x "$(echo "$1" | cut -c1-15)"; }
+
+# Your own one if there is one, and otherwise the official one.
+right_one() { if [ -e "$mine/$1" ]; then echo "$mine/$1"; else echo "$official/$1"; fi; }
+is_right() { [ "$(readlink "/proc/$(pid_of "$1")/exe")" = "$(right_one "$1")" ]; }
+are_right() { is_right oblio-compositor && is_right oblio-shell; }
+
+# Start again only what isn't the right one yet. The shell starts again together with the compositor.
+use_right_ones() {
+    [ -n "$(pid_of oblio-session)" ] || { echo "The desktop isn't running. It uses them when it starts."; return; }
+    if ! is_right oblio-compositor; then stop oblio-compositor
+    elif ! is_right oblio-shell; then stop oblio-shell
+    else echo "They're running already."; return; fi
+    tries=0
+    until are_right || [ $tries = 50 ]; do sleep 0.1; tries=$((tries + 1)); done
+    # A broken one stops right after it starts.
+    before=$(pid_of oblio-compositor) before_shell=$(pid_of oblio-shell)
+    sleep 2
+    if are_right && [ "$before $before_shell" = "$(pid_of oblio-compositor) $(pid_of oblio-shell)" ]; then
+        echo "They're running."
+    else
+        echo "They don't work, so the last ones that did come back. What happened is at the end of $log"
+        return 1
+    fi
+}
+
+build() {
+    command -v cargo >/dev/null || die "Rust isn't installed, and that's what they're made with."
+    found=
+    for repo in oblio-compositor oblio-shell; do
+        [ -f "$1/$repo/Cargo.toml" ] || continue
+        found=yes
+        echo "Building $repo"
+        # Less for the debugger than usual: that saves gigabytes.
+        (cd "$1/$repo" && CARGO_PROFILE_DEV_DEBUG=line-tables-only cargo build --quiet --target-dir target) ||
+            die "It doesn't build, so nothing changed."
+    done
+    [ -n "$found" ] || die "There's no oblio-compositor or oblio-shell in $1. Get them there with git clone."
+    mkdir -p "$mine"
+    for program in oblio-compositor oblio-shell; do
+        built=$1/$program/target/debug/$program
+        if [ -f "$built" ] && ! cmp -s "$built" "$mine/$program"; then
+            # In one go: the old one may be running.
+            cp "$built" "$mine/$program.new" && mv "$mine/$program.new" "$mine/$program" || exit 1
+        fi
+    done
+}
 
 case "${1:-}" in
     '')
-        if running oblio-session; then echo "Oblio's desktop is running already." >&2; exit 1; fi
+        [ -z "$(pid_of oblio-session)" ] || die "Oblio's desktop is running already."
         mkdir -p "${log%/*}"
         cd || exit
-        exec "$parts/oblio-session" "$parts/oblio-compositor" "$parts/oblio-shell" 2>"$log" ;;
+        exec "$official/oblio-session" --mine "$mine" "$official/oblio-compositor" "$official/oblio-shell" 2>"$log" ;;
     # oblio-session starts them again.
-    restart) running oblio-session || { echo "Oblio's desktop isn't running." >&2; exit 1; }
-        pkill -u "$(id -u)" -x oblio-composito ;;
+    restart) [ -n "$(pid_of oblio-session)" ] || die "Oblio's desktop isn't running."
+        stop oblio-compositor ;;
     # The others end with it.
-    stop) pkill -u "$(id -u)" -x oblio-session || { echo "Oblio's desktop isn't running." >&2; exit 1; } ;;
-    -h | --help) sed -n '4,8p' "$0" | sed 's/^# \{0,1\}//' ;;
-    *) echo "unknown option: $1 (oblio-desktop --help)" >&2; exit 1 ;;
+    stop) stop oblio-session || die "Oblio's desktop isn't running." ;;
+    try) build "${2:-$HOME/oblio}" && use_right_ones ;;
+    official) rm -rf "$mine"; use_right_ones ;;
+    -h | --help) sed -n '4,13p' "$0" | sed 's/^# \{0,1\}//' ;;
+    *) die "unknown option: $1 (oblio-desktop --help)" ;;
 esac

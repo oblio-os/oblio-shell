@@ -19,7 +19,8 @@ Description: Oblio's shell: what you see on the desktop besides windows
 
 Package: oblio-desktop
 Architecture: all
-Depends: ${misc:Depends}, oblio-compositor, oblio-shell, adwaita-icon-theme,
+Depends: ${misc:Depends}, oblio-compositor (>= 0.1.0~git20261224153139),
+ oblio-shell, adwaita-icon-theme,
  dolphin, fonts-inter, konsole, procps, qt6-svg-plugins, qt6-wayland, udisks2
 Description: Oblio's desktop
  The compositor, the shell, and what they need to be useful: a font, mouse
