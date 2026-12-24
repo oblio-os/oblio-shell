@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Build everything and start Oblio with the shell in it: ./try
+set -e
+here=$(dirname "$(readlink -f "$0")")
+(cd "$here" && cargo build)
+cd "$here/../oblio-compositor" && cargo build
+
+# Only because this runs inside another desktop: a browser like Firefox or Zen opens its window where it's running already, and
+# that's outside Oblio. With a profile of its own it doesn't.
+export XRE_PROFILE_PATH="$here/target/browser"
+mkdir -p "$XRE_PROFILE_PATH"
+
+exec target/debug/oblio-compositor "$here/target/debug/oblio-shell"

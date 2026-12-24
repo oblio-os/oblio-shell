@@ -1,0 +1,19 @@
+[package]
+name = "oblio-shell"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+cosmic-text = "0.19"
+resvg = { version = "0.51", default-features = false }
+rustix = { version = "1", features = ["fs"] }
+smithay-client-toolkit = { version = "0.21", default-features = false, features = ["calloop", "xkbcommon"] }
+toml_edit = "0.25"
+
+# Without this, `cargo run` draws a lot slower: the libraries do most of the work. Only the first build takes longer.
+[profile.dev.package."*"]
+opt-level = 3
+
+# On purpose: a folder's main thing has the same name as the folder, like menu/menu.rs.
+[lints.clippy]
+module_inception = "allow"
