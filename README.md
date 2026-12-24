@@ -7,3 +7,7 @@ What you see on Oblio besides windows. For now that's a background with a menu w
 This builds the shell and the compositor, which has to be in the folder next to this one, and opens Oblio in a window.
 
 The font, the colours and the text size are the ones in Oblio's settings file. The icons are from WhiteSur: see [icons](icons/README.md).
+
+## License
+
+GPL-3.0-or-later.
