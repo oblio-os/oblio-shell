@@ -11,11 +11,13 @@ use crate::picture::{Area, Color, Picture};
 pub struct Icon(&'static str);
 
 impl Icon {
+    pub const CLOSE: Self = Self(include_str!("../icons/close.svg"));
     pub const DISPLAY: Self = Self(include_str!("../icons/video-display.svg"));
     pub const FILE_NEW: Self = Self(include_str!("../icons/document-new.svg"));
     pub const FILE_TEXT: Self = Self(include_str!("../icons/text-x-generic.svg"));
     pub const FOLDER_NEW: Self = Self(include_str!("../icons/folder-new.svg"));
     pub const TERMINAL: Self = Self(include_str!("../icons/utilities-terminal.svg"));
+    pub const WARNING: Self = Self(include_str!("../icons/warning.svg"));
     pub const WALLPAPER: Self = Self(include_str!("../icons/preferences-desktop-wallpaper.svg"));
 
     /// As big as fits in this area.
@@ -42,9 +44,18 @@ mod tests {
 
     #[test]
     fn every_icon_draws_something() {
-        let all = [Icon::DISPLAY, Icon::FILE_NEW, Icon::FILE_TEXT, Icon::FOLDER_NEW, Icon::TERMINAL, Icon::WALLPAPER];
+        let all = [
+            Icon::CLOSE,
+            Icon::DISPLAY,
+            Icon::FILE_NEW,
+            Icon::FILE_TEXT,
+            Icon::FOLDER_NEW,
+            Icon::TERMINAL,
+            Icon::WALLPAPER,
+            Icon::WARNING,
+        ];
         for icon in all {
-            let shape = icon.shape(16, 16).expect("it's a drawing");
+            let shape = icon.shape(48, 48).expect("it's a drawing");
             assert!(shape.pixels().iter().filter(|pixel| pixel.alpha() > 200).count() > 20, "{icon:?}");
         }
     }

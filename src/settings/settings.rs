@@ -3,11 +3,13 @@ use std::{env, error::Error, fs, io, path::PathBuf};
 use toml_edit::{DocumentMut, Item, TomlError};
 
 use super::table::Table;
-use crate::theme::Theme;
+use crate::{motion::Animations, surface::Edge, theme::Theme};
 
 /// What the shell uses of the file.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
+    /// Whether anything on the screen moves.
+    pub animations: Animations,
     pub theme: Theme,
     pub menu: MenuSettings,
     pub bar: PanelSettings,
@@ -29,34 +31,20 @@ pub struct PanelSettings {
     pub size: i32,
 }
 
-/// An edge of the screen.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Edge {
-    Top,
-    Bottom,
-    Left,
-    Right,
-}
-
-impl Edge {
-    fn from_text(text: &str) -> Option<Self> {
-        match text {
-            "top" => Some(Self::Top),
-            "bottom" => Some(Self::Bottom),
-            "left" => Some(Self::Left),
-            "right" => Some(Self::Right),
-            _ => None,
-        }
-    }
-
-    pub fn is_on_a_side(self) -> bool {
-        matches!(self, Self::Left | Self::Right)
+fn edge(item: &Item) -> Option<Edge> {
+    match item.as_str()? {
+        "top" => Some(Edge::Top),
+        "bottom" => Some(Edge::Bottom),
+        "left" => Some(Edge::Left),
+        "right" => Some(Edge::Right),
+        _ => None,
     }
 }
 
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            animations: Animations::default(),
             theme: Theme::default(),
             menu: MenuSettings { corner_radius: 22 },
             bar: PanelSettings { show: true, edge: Edge::Top, size: 35 },
@@ -82,6 +70,9 @@ impl Settings {
         let table = |name| Table::new(name, file.get(name));
         let (theme, menu, default) = (table("theme"), table("menu"), Self::default());
 
+        let on_or_off = |item: &Item| item.as_bool().map(Animations);
+        let animations = table("general").value("animations", on_or_off, default.animations, now.animations);
+
         let (new, old) = (default.theme, &now.theme);
         let theme = Theme {
             accent: theme.color("accent", new.accent, old.accent),
@@ -99,12 +90,12 @@ impl Settings {
             let panel = table(name);
             PanelSettings {
                 show: panel.value("show", Item::as_bool, new.show, old.show),
-                edge: panel.value("edge", |item| Edge::from_text(item.as_str()?), new.edge, old.edge),
+                edge: panel.value("edge", edge, new.edge, old.edge),
                 size: panel.number("size", sizes, new.size, old.size),
             }
         };
         let (bar, dock) = (panel("bar", 24..=56, default.bar, now.bar), panel("dock", 40..=96, default.dock, now.dock));
-        Ok(Self { theme, menu, bar, dock })
+        Ok(Self { animations, theme, menu, bar, dock })
     }
 }
 
@@ -124,6 +115,7 @@ mod tests {
         let mut now = Settings::default();
         now.menu.corner_radius = 3;
         now.theme.text_size = 19;
+        now.animations = Animations(false);
         assert_eq!(Settings::from_text("[windows]\nborder_width = 2", &now).unwrap(), Settings::default());
     }
 
@@ -135,6 +127,7 @@ mod tests {
         let mut other = Settings::default();
         (other.theme.text_size, other.menu.corner_radius) = (19, 3);
         (other.bar, other.dock) = (other.dock, other.bar);
+        other.animations = Animations(false);
         assert_eq!(Settings::from_text(&text, &other).unwrap(), Settings::default());
     }
 
@@ -152,6 +145,12 @@ mod tests {
         let new = Settings::from_text(text, &now).unwrap();
         assert_eq!(new.bar, PanelSettings { show: true, edge: Edge::Top, size: 56 });
         assert_eq!(new.dock, PanelSettings { show: false, edge: Edge::Left, size: 52 });
+        now.animations = Animations(false);
+        let animations = |text| Settings::from_text(text, &now).unwrap().animations.0;
+        assert_eq!(
+            ["[general]\nanimations = \"yes\"", "[general]\nanimations = true", ""].map(animations),
+            [false, true, true]
+        );
         assert!(Settings::from_text("[theme", &now).is_err());
     }
 }

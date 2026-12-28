@@ -18,32 +18,111 @@ mine=${XDG_DATA_HOME:-$HOME/.local/share}/oblio/desktop
 log=${XDG_STATE_HOME:-$HOME/.local/state}/oblio/desktop.log
 
 die() { echo "$*" >&2; exit 1; }
-# The system keeps only the first 15 letters of a program's name.
-pid_of() { pgrep -u "$(id -u)" -x "$(echo "$1" | cut -c1-15)" | head -n1; }
-stop() { pkill -u "$(id -u)" -x "$(echo "$1" | cut -c1-15)"; }
+# The desktop that this belongs to: there can be more, when one runs as a window in another. The one that this terminal is in, or
+# the one with the real screen, or any other.
+session() {
+    all=$(pgrep -u "$(id -u)" -x oblio-session)
+    for session in $all; do
+        for part in $(pgrep -P "$session"); do
+            [ -n "${WAYLAND_DISPLAY:-}" ] || continue
+            words "$part" cmdline | grep -A1 -x -e --socket | grep -qxF "$WAYLAND_DISPLAY" && echo "$session" && return
+        done
+    done
+    for session in $all; do
+        words "$session" environ | grep -qE '^(WAYLAND_)?DISPLAY=' || { echo "$session"; return; }
+    done
+    echo "$all" | head -n1
+}
+find_session() {
+    session=$(session)
+    states=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/oblio-session-$session
+}
+# What the system knows of a process, one on a line.
+words() { tr '\0' '\n' 2>/dev/null < "/proc/$1/$2"; }
+
+# The compositor or the shell of that desktop. By how it was started: one that oblio-session went back to has another name.
+pid_of() {
+    for part in $(pgrep -P "$session"); do
+        [ "$(words "$part" cmdline | head -n1 | sed 's:.*/::')" = "$1" ] && echo "$part" && return
+    done
+}
+# Ask it to stop, and wait until it's gone.
+stop() {
+    process=$(pid_of "$1")
+    tries=0
+    while [ -n "$process" ] && kill "$process" 2>/dev/null && [ $tries -lt 50 ]; do sleep 0.1; tries=$((tries + 1)); done
+}
 
 # Your own one if there is one, and otherwise the official one.
 right_one() { if [ -e "$mine/$1" ]; then echo "$mine/$1"; else echo "$official/$1"; fi; }
-is_right() { [ "$(readlink "/proc/$(pid_of "$1")/exe")" = "$(right_one "$1")" ]; }
+# The same file, whatever its name is now. Debian's sh knows -ef.
+# shellcheck disable=SC3013
+is_right() { [ "/proc/$(pid_of "$1")/exe" -ef "$(right_one "$1")" ]; }
 are_right() { is_right oblio-compositor && is_right oblio-shell; }
 
-# Start again only what isn't the right one yet. The shell starts again together with the compositor.
+# How it's doing, from oblio-session: starts, waits or works. Only that it runs doesn't say much.
+state() {
+    read -r process word 2>/dev/null < "$states/$1" && [ "$process" = "$(pid_of "$1")" ] && echo "$word"
+}
+work() { [ "$(state oblio-compositor)" = works ] && [ "$(state oblio-shell)" = works ]; }
+
+# Start again only what isn't the right one yet. When the compositor starts again, the shell does too.
 use_right_ones() {
-    [ -n "$(pid_of oblio-session)" ] || { echo "The desktop isn't running. It uses them when it starts."; return; }
-    if ! is_right oblio-compositor; then stop oblio-compositor
-    elif ! is_right oblio-shell; then stop oblio-shell
-    else echo "They're running already."; return; fi
+    find_session
+    [ -n "$session" ] || { echo "The desktop isn't running. It uses them when it starts."; return; }
+    if are_right; then echo "They're running already."; return; fi
+    is_right oblio-shell || stop oblio-shell
+    is_right oblio-compositor || stop oblio-compositor
+    if [ ! -d "$states" ]; then without_states; return; fi
+
+    # Until they work, or until the ones from before are back.
+    tries=0
+    until work || [ $tries = 200 ]; do
+        sleep 0.1
+        tries=$((tries + 1))
+        # In a text terminal that can take as long as you're there.
+        [ $tries -lt 60 ] || [ "$(state oblio-compositor)" != waits ] || break
+    done
+    if work && are_right; then
+        echo "They work."
+        remember
+    elif [ "$(state oblio-compositor)" = waits ] && is_right oblio-compositor; then
+        echo "They wait for the screen, and start when you're back at the desktop."
+    else
+        echo "They don't work, so the last ones that did come back. What happened is at the end of $log"
+        go_back
+        return 1
+    fi
+}
+
+# An oblio-session from before it said how everything is doing: until you log in again, that's still the one that runs.
+without_states() {
     tries=0
     until are_right || [ $tries = 50 ]; do sleep 0.1; tries=$((tries + 1)); done
     # A broken one stops right after it starts.
-    before=$(pid_of oblio-compositor) before_shell=$(pid_of oblio-shell)
+    before="$(pid_of oblio-compositor) $(pid_of oblio-shell)"
     sleep 2
-    if are_right && [ "$before $before_shell" = "$(pid_of oblio-compositor) $(pid_of oblio-shell)" ]; then
+    if are_right && [ "$before" = "$(pid_of oblio-compositor) $(pid_of oblio-shell)" ]; then
         echo "They're running."
     else
         echo "They don't work, so the last ones that did come back. What happened is at the end of $log"
         return 1
     fi
+}
+
+# The last ones of yours that worked are in here, so a broken build is never all you have.
+remember() {
+    mkdir -p "$mine/worked"
+    for program in oblio-compositor oblio-shell; do
+        [ ! -f "$mine/$program" ] || ln -f "$mine/$program" "$mine/worked/$program"
+    done
+}
+# Without this, the next time you log in would start with the broken ones.
+go_back() {
+    for program in oblio-compositor oblio-shell; do
+        if [ -f "$mine/worked/$program" ]; then cp -lf "$mine/worked/$program" "$mine/$program"
+        else rm -f "$mine/$program"; fi
+    done
 }
 
 build() {
@@ -59,6 +138,9 @@ build() {
     done
     [ -n "$found" ] || die "There's no oblio-compositor or oblio-shell in $1. Get them there with git clone."
     mkdir -p "$mine"
+    # The ones that run now are the ones to go back to.
+    find_session
+    if [ -n "$session" ] && work && are_right; then remember; fi
     for program in oblio-compositor oblio-shell; do
         built=$1/$program/target/debug/$program
         if [ -f "$built" ] && ! cmp -s "$built" "$mine/$program"; then
@@ -70,15 +152,28 @@ build() {
 
 case "${1:-}" in
     '')
-        [ -z "$(pid_of oblio-session)" ] || die "Oblio's desktop is running already."
+        [ -z "$(session)" ] || die "Oblio's desktop is running already."
         mkdir -p "${log%/*}"
+        # The last one can say why it ended.
+        [ ! -s "$log" ] || mv -f "$log" "$log.old"
         cd || exit
-        exec "$official/oblio-session" --mine "$mine" "$official/oblio-compositor" "$official/oblio-shell" 2>"$log" ;;
+        "$official/oblio-session" --mine "$mine" "$official/oblio-compositor" "$official/oblio-shell" 2>"$log"
+        ended=$?
+        # 143 is when it was asked to stop.
+        case $ended in
+            0 | 143) ;;
+            *) echo "Oblio's desktop stopped, and not because you asked. What happened is at the end of $log:" >&2
+                tail -n 5 "$log" >&2 ;;
+        esac
+        exit $ended ;;
     # oblio-session starts them again.
-    restart) [ -n "$(pid_of oblio-session)" ] || die "Oblio's desktop isn't running."
+    restart) session=$(session)
+        [ -n "$session" ] || die "Oblio's desktop isn't running."
         stop oblio-compositor ;;
     # The others end with it.
-    stop) stop oblio-session || die "Oblio's desktop isn't running." ;;
+    stop) session=$(session)
+        [ -n "$session" ] || die "Oblio's desktop isn't running."
+        kill "$session" ;;
     try) build "${2:-$HOME/oblio}" && use_right_ones ;;
     official) rm -rf "$mine"; use_right_ones ;;
     -h | --help) sed -n '4,13p' "$0" | sed 's/^# \{0,1\}//' ;;

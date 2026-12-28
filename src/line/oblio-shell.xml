@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<protocol name="oblio_shell">
+  <!--
+    What Oblio's compositor and its shell say to each other. Both are built from this file. Its home is in oblio-compositor, and
+    oblio-shell has a copy, with a test that they're the same.
+
+    Three rules:
+    - The compositor decides, and the shell shows. The shell asks, and what it shows changes when the compositor says so.
+    - The first time the compositor says everything, and after that only what's different.
+    - What belongs together comes together: it only counts from "done" on.
+
+    Something new gets a higher version, and since="..." with that number.
+  -->
+  <interface name="oblio_shell_v1" version="3">
+    <description summary="what there is on the desktop, for its shell">
+      Only the shell that oblio-session started is offered this. It lasts as long as the shell is connected.
+    </description>
+
+    <event name="desktops">
+      <description summary="how many desktops there are">They're called 1, 2, 3 and so on.</description>
+      <arg name="count" type="uint"/>
+    </event>
+
+    <event name="on_screen">
+      <description summary="the desktop that you see"/>
+      <arg name="desktop" type="uint"/>
+    </event>
+
+    <event name="done">
+      <description summary="that's all of it, for now"/>
+    </event>
+
+    <event name="mistakes" since="2">
+      <description summary="what's wrong in the settings file">
+        For people to read, one on each line. It's empty when there's nothing wrong.
+      </description>
+      <arg name="text" type="string"/>
+    </event>
+
+    <request name="go_to">
+      <description summary="show this desktop">Without a desktop with this number, nothing happens.</description>
+      <arg name="desktop" type="uint"/>
+    </request>
+
+    <enum name="kind" since="3">
+      <description summary="what you can choose an app for">Which app that is, is in the settings file.</description>
+      <entry name="terminal" value="0"/>
+      <entry name="files" value="1"/>
+      <entry name="browser" value="2"/>
+    </enum>
+
+    <request name="open_default" since="3">
+      <description summary="open the app that you chose for this">
+        The compositor starts it, like when you press its keys. So it's never a part of the shell, and it stays when the shell stops.
+      </description>
+      <arg name="kind" type="uint" enum="kind"/>
+      <arg name="folder" type="string" summary="where it starts, as a whole path. Your home folder when this is empty, or not a folder"/>
+    </request>
+  </interface>
+</protocol>

@@ -20,7 +20,7 @@ impl<'a> Table<'a> {
         let Some(item) = self.settings.and_then(|settings| settings.get(name)) else { return default };
         read(item).unwrap_or_else(|| {
             let (table, value) = (self.name, item.to_string());
-            eprintln!("settings: {name} in [{table}] can't be {}, so it stays as it was", value.trim());
+            crate::say::say!("settings: {name} in [{table}] can't be {}, so it stays as it was", value.trim());
             now
         })
     }

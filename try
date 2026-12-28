@@ -9,7 +9,13 @@ cd "$here/../oblio-compositor" && cargo build
 case "$1" in
     '') ;;
     # oblio-session starts the new one, and the shell with it.
-    again) pkill -u "$USER" -x oblio-composito || echo "Oblio isn't running: start it with ./try"; exit ;;
+    # Only of the one in the window: the desktop around it can be Oblio too.
+    again)
+        for session in $(pgrep -u "$USER" -x oblio-session); do
+            [ "/proc/$session/exe" -ef target/debug/oblio-session ] || continue
+            pkill -P "$session" -x oblio-composito && exit
+        done
+        echo "Oblio isn't running: start it with ./try"; exit ;;
     *) echo "usage: ./try [again]" >&2; exit 1 ;;
 esac
 

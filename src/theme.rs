@@ -1,4 +1,4 @@
-use crate::picture::Color;
+use crate::{picture::Color, text::Style};
 
 /// How everything in the shell looks: [theme] in the settings. The compositor uses the same values for title bars and borders.
 #[derive(Clone, Debug, PartialEq)]
@@ -31,9 +31,33 @@ impl Default for Theme {
 }
 
 impl Theme {
-    /// Thin lines, around a surface and between the parts of it: a little of the text's colour, so you see them on any surface.
+    pub fn text_style(&self) -> Style {
+        Style { font: self.font.clone(), size: self.text_size }
+    }
+
+    /// The colour of text, but this solid: from 0 to 255. You see it on any surface that you can read text on.
+    pub fn faint(&self, solid: u32) -> Color {
+        Color(self.text.0 & 0x00FFFFFF | solid.min(0xFF) << 24)
+    }
+
+    /// What lies on a surface: a button, or the room for a picture. `lit` is from 0 to 1, with the mouse on it.
+    pub fn card(&self, lit: f32) -> Color {
+        self.faint((13.0 + 2.0 * lit).round() as u32)
+    }
+
+    /// Something that you only see with the mouse on it.
+    pub fn hover(&self, lit: f32) -> Color {
+        self.faint((15.0 * lit).round() as u32)
+    }
+
+    /// Around something that's really wrong.
+    pub fn danger(&self) -> Color {
+        Color(0xFFFF8A8D)
+    }
+
+    /// Thin lines, around a surface and between the parts of it.
     pub fn line(&self) -> Color {
-        Color(self.text.0 & 0x00FFFFFF | 0x17000000)
+        self.faint(0x17)
     }
 
     /// Text on the accent colour: dark or white, whichever you can read.

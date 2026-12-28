@@ -4,5 +4,5 @@ mod settings;
 mod table;
 mod watch;
 
-pub use settings::{Edge, PanelSettings, Settings};
+pub use settings::{PanelSettings, Settings};
 pub use watch::{News, watch};
