@@ -1,3 +1,5 @@
+use oblio_settings::Theme;
+
 use super::{
     layout::{Layout, PADDING, Row, icon_in, line_in, text_in},
     menus::rows,
@@ -8,7 +10,7 @@ use crate::{
     picture::Color,
     surface::{Part, Place, Shape, View},
     text::{Kind, Style, Text},
-    theme::Theme,
+    theme::{drawn, on_accent, thin_line},
     thing::Thing,
 };
 
@@ -49,20 +51,27 @@ impl Menu {
     /// The row that you're `on` has the accent colour.
     pub fn view(&self, theme: &Theme, radius: i32, on: Option<usize>, size: (i32, i32)) -> View {
         let parts = self.0.iter().flat_map(|open| open.layout.areas()).map(|(index, row, area)| match row {
-            Row::Line => Part { area, shows: vec![(line_in(area), Shape::Fill(theme.line()))], does: None, menu: None },
+            Row::Line => {
+                Part { area, shows: vec![(line_in(area), Shape::Fill(thin_line(theme)))], does: None, menu: None }
+            }
             Row::Choice { icon, text, does } => {
-                let (mut icon_color, mut text_color, mut shows) = (theme.text_dim, theme.text, Vec::new());
+                let (mut icon_color, mut text_color, mut shows) =
+                    (drawn(theme.text_dim), drawn(theme.text), Vec::new());
                 if on == Some(index) {
                     // Its corners follow the menu's.
                     let radius = (radius - PADDING).max(0);
-                    shows.push((area, Shape::Box { radius, color: theme.accent, line: Color(0) }));
-                    (icon_color, text_color) = (theme.on_accent(), theme.on_accent());
+                    shows.push((area, Shape::Box { radius, color: drawn(theme.accent), line: Color(0) }));
+                    (icon_color, text_color) = (on_accent(theme), on_accent(theme));
                 }
                 shows.push((icon_in(area), Shape::Icon(icon, icon_color)));
                 shows.push((text_in(area), Shape::Text(text.to_owned(), Kind::Normal, text_color)));
                 Part { area, shows, does: Some(does), menu: None }
             }
         });
-        View { size, back: Shape::Box { radius, color: theme.surface, line: theme.line() }, parts: parts.collect() }
+        View {
+            size,
+            back: Shape::Box { radius, color: drawn(theme.surface), line: thin_line(theme) },
+            parts: parts.collect(),
+        }
     }
 }

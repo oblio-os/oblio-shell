@@ -92,13 +92,41 @@ impl View {
             let shows = now.shows.iter().zip(&before.shows).filter(|(now, before)| now != before);
             areas.extend(shows.map(|((area, now), (old, before))| now.different(*area, before, *old)));
         }
-        areas.retain(|area| !area.is_empty());
-        areas
+        joined(areas)
+    }
+
+    /// There's nothing on it.
+    pub fn is_one_color(&self) -> bool {
+        matches!(self.back, Shape::Fill(_)) && self.parts.iter().all(|part| part.shows.is_empty())
+    }
+
+    /// The smallest one that has its colour.
+    pub fn one_pixel(&self) -> Self {
+        Self { size: (1, 1), back: self.back.clone(), parts: Vec::new() }
+    }
+
+    /// Nothing shines through it, so the compositor doesn't have to draw what's behind it.
+    pub fn is_solid(&self) -> bool {
+        matches!(self.back, Shape::Fill(Color(color)) if color >> 24 == 0xFF)
     }
 
     fn whole(&self) -> Area {
         Area { x: 0, y: 0, width: self.size.0, height: self.size.1 }
     }
+}
+
+/// Areas that overlap become one, or what's in both is drawn twice. Not when that one is bigger than the two together.
+fn joined(areas: Vec<Area>) -> Vec<Area> {
+    let pixels = |area: Area| i64::from(area.width) * i64::from(area.height);
+    let mut joined: Vec<Area> = Vec::new();
+    let better = |one: Area, other: Area| pixels(one.with(other)) < pixels(one) + pixels(other);
+    for mut area in areas.into_iter().filter(|area| !area.is_empty()) {
+        while let Some(other) = joined.iter().position(|other| better(area, *other)) {
+            area = area.with(joined.swap_remove(other));
+        }
+        joined.push(area);
+    }
+    joined
 }
 
 impl Part {
@@ -203,5 +231,36 @@ mod tests {
             let end = with(80).different(Some(&with(79)));
             assert!(end[0].width <= radius + 3 && end[0].x + end[0].width == 85, "{end:?}");
         }
+    }
+
+    #[test]
+    fn what_overlaps_is_drawn_once() {
+        let area = |x, y, width, height| Area { x, y, width, height };
+        // The third one brings the first two together.
+        assert_eq!(joined(vec![area(0, 0, 10, 10), area(12, 0, 10, 10), area(5, 0, 12, 10)]), [area(0, 0, 22, 10)]);
+        assert_eq!(joined(vec![area(0, 0, 10, 10), area(3, 3, 2, 2), area(0, 0, 10, 10)]), [area(0, 0, 10, 10)]);
+        // One around both would be a lot more.
+        let cross = vec![area(0, 45, 100, 10), area(45, 0, 10, 100)];
+        assert_eq!(joined(cross.clone()), cross);
+        assert_eq!(joined(vec![area(0, 0, 5, 0), area(1, 1, -3, 9)]), []);
+    }
+
+    #[test]
+    fn only_something_with_nothing_on_it_is_one_colour() {
+        let mut view = view(&[Some("a")]);
+        assert!(view.is_one_color() && !view.is_solid());
+        view.back = Shape::Fill(Color(0xFF123456));
+        assert!(view.is_solid());
+        let mut text = Text::new(crate::text::Style { font: "Inter".into(), size: 13 });
+        let mut paint = |view: &View| {
+            let mut pixels = vec![[0; 4]; (view.size.0 * view.size.1) as usize];
+            view.paint(None, &mut text, &mut pixels);
+            pixels
+        };
+        let (all, one) = (paint(&view), paint(&view.one_pixel()));
+        assert!(one.len() == 1 && all.iter().all(|pixel| *pixel == one[0]));
+        let area = view.parts[0].area;
+        view.parts[0].shows.push((area, Shape::Fill(Color(0xFFFFFFFF))));
+        assert!(!view.is_one_color());
     }
 }

@@ -7,30 +7,27 @@ use std::{
 ///
 /// Only `app` knows all of them, and none of them knows `app`. A new part that isn't here makes the test fail, so this is the place to
 /// think about what it needs.
-const MAY_KNOW: [(&str, &[&str]); 20] = [
+const MAY_KNOW: [(&str, &[&str]); 17] = [
     // Small things that others share.
-    ("say", &[]),
     ("thing", &[]),
     ("action", &["thing", "world"]),
-    ("session", &[]),
     ("motion", &[]),
     ("folders", &[]),
     ("world", &[]),
-    ("line", &["say", "world", "folders"]),
+    ("line", &["world", "folders"]),
     // Drawing.
     ("picture", &[]),
     ("icon", &["picture"]),
     ("theme", &["picture", "text"]),
-    ("text", &["picture", "say"]),
+    ("text", &["picture"]),
     // Something on the screen, with parts that you can click.
     ("surface", &["action", "thing", "picture", "icon", "text"]),
-    ("settings", &["say", "motion", "picture", "theme", "surface"]),
     // What's on the screen, and your hand on it.
     ("hand", &["thing", "surface"]),
     ("background", &["action", "picture", "theme", "surface"]),
-    ("panel", &["settings", "theme", "surface"]),
+    ("panel", &["theme", "surface"]),
     ("bar", &["action", "panel", "picture", "theme", "surface", "world"]),
-    ("notifications", &["action", "say", "motion", "icon", "picture", "text", "theme", "surface"]),
+    ("notifications", &["action", "motion", "icon", "picture", "text", "theme", "surface"]),
     ("menu", &["action", "thing", "icon", "picture", "text", "theme", "surface", "hand", "world"]),
 ];
 
@@ -110,9 +107,17 @@ fn nothing_goes_round_in_a_circle() {
 
 #[test]
 fn the_check_sees_every_way_to_use_another_part() {
-    let code = "use crate::text::Text;\nuse crate::{\n    surface::{Part, View},\n    settings,\n    theme::hex,\n};\nlet x = crate::say::line();";
-    assert_eq!(known(code), ["text", "surface", "settings", "theme", "say"]);
+    let code = "use crate::text::Text;\nuse crate::{\n    surface::{Part, View},\n    settings,\n    theme::hex,\n};\nlet x = crate::world::line();";
+    assert_eq!(known(code), ["text", "surface", "settings", "theme", "world"]);
     assert_eq!(["app/wayland.rs", "thing.rs"].map(part), ["app", "thing"]);
+}
+
+/// Everyone else gets the values that they need. And no test can ever read your own file.
+#[test]
+fn only_the_start_knows_where_your_settings_are() {
+    let files =
+        files(&code()).into_iter().filter(|(name, text)| part(name) != "boundaries" && text.contains("SettingsFile"));
+    assert_eq!(files.map(|(name, _)| name).collect::<Vec<_>>(), ["app/run.rs"]);
 }
 
 /// The library that talks to the compositor. Everything else runs in a test, without a screen.
@@ -130,6 +135,7 @@ fn only_a_few_files_know_wayland() {
                 "line/line.rs",
                 "line/protocol.rs",
                 "surface/sheet.rs",
+                "surface/stretch.rs",
                 "surface/surfaces.rs"
             ]
             .contains(&name),

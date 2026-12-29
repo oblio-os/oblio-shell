@@ -5,11 +5,15 @@ Files: *
 Copyright: 2026 tudorblank
 License: GPL-3+
 
-Files: icons/*
+Files: assets/icons/*
 Copyright: Vince Liuice
 License: GPL-3
  On Debian systems, the full text of the GNU General Public License version 3
  can be found in /usr/share/common-licenses/GPL-3.
+
+Files: assets/icons/close.svg assets/icons/floating.svg assets/icons/tiled.svg assets/icons/warning.svg
+Copyright: 2026 tudorblank
+License: GPL-3+
 
 License: GPL-3+
  This program is free software: you can redistribute it and/or modify it under

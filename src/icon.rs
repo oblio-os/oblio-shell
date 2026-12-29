@@ -11,14 +11,16 @@ use crate::picture::{Area, Color, Picture};
 pub struct Icon(&'static str);
 
 impl Icon {
-    pub const CLOSE: Self = Self(include_str!("../icons/close.svg"));
-    pub const DISPLAY: Self = Self(include_str!("../icons/video-display.svg"));
-    pub const FILE_NEW: Self = Self(include_str!("../icons/document-new.svg"));
-    pub const FILE_TEXT: Self = Self(include_str!("../icons/text-x-generic.svg"));
-    pub const FOLDER_NEW: Self = Self(include_str!("../icons/folder-new.svg"));
-    pub const TERMINAL: Self = Self(include_str!("../icons/utilities-terminal.svg"));
-    pub const WARNING: Self = Self(include_str!("../icons/warning.svg"));
-    pub const WALLPAPER: Self = Self(include_str!("../icons/preferences-desktop-wallpaper.svg"));
+    pub const CLOSE: Self = Self(include_str!("../assets/icons/close.svg"));
+    pub const DISPLAY: Self = Self(include_str!("../assets/icons/video-display.svg"));
+    pub const FILE_NEW: Self = Self(include_str!("../assets/icons/document-new.svg"));
+    pub const FILE_TEXT: Self = Self(include_str!("../assets/icons/text-x-generic.svg"));
+    pub const FLOATING: Self = Self(include_str!("../assets/icons/floating.svg"));
+    pub const FOLDER_NEW: Self = Self(include_str!("../assets/icons/folder-new.svg"));
+    pub const TERMINAL: Self = Self(include_str!("../assets/icons/utilities-terminal.svg"));
+    pub const TILED: Self = Self(include_str!("../assets/icons/tiled.svg"));
+    pub const WARNING: Self = Self(include_str!("../assets/icons/warning.svg"));
+    pub const WALLPAPER: Self = Self(include_str!("../assets/icons/preferences-desktop-wallpaper.svg"));
 
     /// As big as fits in this area.
     pub fn draw(self, area: Area, color: Color, on: &mut Picture) {

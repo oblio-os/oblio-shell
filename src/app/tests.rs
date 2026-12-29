@@ -6,6 +6,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+use oblio_settings::Edge;
+
 use super::{
     act::{Event, Key},
     app::App,
@@ -13,11 +15,12 @@ use super::{
 use crate::{
     action::Action,
     hand::Button,
-    motion::Animations,
+    icon::Icon,
     notifications::{Choice, End, Heard, Lifetime, Note, Tell},
     picture::{Area, Color},
-    surface::{Edge, Place, Screen, Shape, View},
+    surface::{Place, Screen, Shape, View},
     text::{Kind, Text},
+    theme::drawn,
     thing::Thing,
     world::{Ask, World},
 };
@@ -127,7 +130,7 @@ fn on_row(shell: &App<Fake>, row: usize) -> Event {
 
 /// Which row of the menu has the accent colour.
 fn lit(shell: &App<Fake>) -> Vec<usize> {
-    let accent = shell.settings.theme.accent;
+    let accent = drawn(shell.settings.theme.accent);
     let has_it = |shape: &Shape| matches!(shape, Shape::Box { color, .. } if *color == accent);
     let rows = shell.screen.view(Thing::Menu).unwrap().parts.iter().enumerate();
     rows.filter(|(_, part)| part.shows.iter().any(|(_, shape)| has_it(shape))).map(|(row, _)| row).collect()
@@ -147,7 +150,7 @@ fn it_starts_with_a_background_a_bar_and_a_dock_and_then_rests() {
 #[test]
 fn whatever_the_settings_say_you_see_at_once() {
     let mut shell = shell();
-    shell.settings.theme.surface = Color(0xFF123456);
+    shell.settings.theme.surface = oblio_settings::Color(0x123456);
     settle(&mut shell);
     assert_eq!(shell.screen.view(Thing::Dock).unwrap().back, Shape::Fill(Color(0xFF123456)));
     assert_eq!(shell.screen.drawn, 5, "the bar and the dock, and not the background");
@@ -241,7 +244,7 @@ fn a_new_menu_is_at_the_new_click_and_nothing_in_it_is_lit() {
 #[test]
 fn a_menu_made_for_another_font_closes_and_other_settings_leave_it_open() {
     let mut shell = with_menu();
-    shell.settings.theme.accent = Color(0xFF3366FF);
+    shell.settings.theme.accent = oblio_settings::Color(0x3366FF);
     settle(&mut shell);
     let row = on_row(&shell, 1);
     hear(&mut shell, &[row]);
@@ -299,7 +302,7 @@ fn dot_colors(shell: &App<Fake>) -> Vec<Color> {
 #[test]
 fn a_click_on_a_dot_only_asks_and_it_changes_when_the_compositor_says_so() {
     let mut shell = with_desktops();
-    let accent = shell.settings.theme.accent;
+    let accent = drawn(shell.settings.theme.accent);
     let seen = |shell: &App<Fake>| dot_colors(shell).iter().position(|color| *color == accent);
     let dot = on_dot(&shell, 4);
     hear(&mut shell, &[dot, press(LEFT)]);
@@ -417,7 +420,7 @@ fn click(shell: &mut App<Fake>, at: Event) {
 
 /// How long the line with its time is, if it has one.
 fn time_line(shell: &App<Fake>) -> Option<i32> {
-    let accent = shell.settings.theme.accent;
+    let accent = drawn(shell.settings.theme.accent);
     let shows = &shell.screen.view(Thing::Notifications)?.parts[0].shows;
     shows
         .iter()
@@ -468,6 +471,86 @@ fn a_mistake_in_the_settings_stays_until_its_right_or_you_close_it() {
     mistakes(&mut shell, "line 4: another");
     assert_eq!(titles(&shell).len(), 1);
     assert_eq!(shell.tells(), [], "no app has anything to do with it");
+}
+
+/// The compositor says that you're on this desktop, and what its mode is.
+fn on_desktop(shell: &mut App<Fake>, on_screen: u32, tiles_new_windows: bool) {
+    shell.the_world_is(World { on_screen, tiles_new_windows, ..shell.world.clone() });
+    settle(shell);
+}
+
+/// The icon on the first card.
+fn sign(shell: &App<Fake>) -> Option<Icon> {
+    let shows = &shell.screen.view(Thing::Notifications)?.parts[0].shows;
+    shows.iter().find_map(|(_, shape)| if let Shape::Icon(icon, _) = shape { Some(*icon) } else { None })
+}
+
+#[test]
+fn switching_the_mode_says_so_for_a_moment() {
+    let mut shell = with_desktops();
+    on_desktop(&mut shell, 2, true);
+    wait(&mut shell, 300);
+    assert_eq!((titles(&shell), sign(&shell)), (vec!["Tiled windows".into()], Some(Icon::TILED)));
+    let words = said(&shell).join(" ");
+    assert!(words.contains("Windows  ·  now") && words.contains("Desktop 2: new windows share"), "{words}");
+    // A click on it does nothing.
+    let card = on_card(&shell, 0);
+    click(&mut shell, card);
+    hear(&mut shell, &[Event::Leaves]);
+    wait(&mut shell, 1700);
+    let left = time_line(&shell).unwrap();
+    assert!((100..150).contains(&left), "{left}");
+
+    // Again before it's gone: it's the same card, with all of its time.
+    on_desktop(&mut shell, 2, false);
+    assert_eq!((titles(&shell), sign(&shell)), (vec!["Floating windows".into()], Some(Icon::FLOATING)));
+    assert!(time_line(&shell).unwrap() > 340);
+    wait(&mut shell, 2900);
+    assert_eq!(titles(&shell).len(), 1);
+    wait(&mut shell, 400);
+    assert!(shell.screen.view(Thing::Notifications).is_none());
+    assert_eq!((shell.next(), shell.tells()), (None, Vec::new()));
+}
+
+#[test]
+fn a_closed_card_about_the_mode_comes_back_when_you_switch_again() {
+    let mut shell = with_desktops();
+    for tiled in [true, false, true, false, true] {
+        on_desktop(&mut shell, 2, tiled);
+        wait(&mut shell, 300);
+        assert_eq!(titles(&shell).len(), 1);
+        let close = on_card(&shell, 1);
+        click(&mut shell, close);
+        wait(&mut shell, 300);
+        assert!(shell.screen.view(Thing::Notifications).is_none());
+    }
+    // Also when it's still on its way out.
+    on_desktop(&mut shell, 2, false);
+    let close = on_card(&shell, 1);
+    click(&mut shell, close);
+    on_desktop(&mut shell, 2, true);
+    wait(&mut shell, 300);
+    assert_eq!(titles(&shell), ["Tiled windows"]);
+}
+
+#[test]
+fn only_switching_the_mode_says_something_about_it() {
+    // When the shell starts it hears the mode too, but you did nothing.
+    let mut shell = shell();
+    shell.the_world_is(World { desktops: 5, on_screen: 1, tiles_new_windows: true, ..World::default() });
+    settle(&mut shell);
+    // And another desktop has its own.
+    for (desktop, tiled) in [(2, false), (3, true), (1, true), (2, false)] {
+        on_desktop(&mut shell, desktop, tiled);
+    }
+    let fewer = World { desktops: 3, ..shell.world.clone() };
+    shell.the_world_is(fewer);
+    settle(&mut shell);
+    assert_eq!(titles(&shell), [""; 0]);
+    // It's next to what else there is, and closes nothing.
+    send(&mut shell, 1, note("Mail", Lifetime::Stays));
+    on_desktop(&mut shell, 2, true);
+    assert_eq!(titles(&shell), ["Tiled windows", "Mail"]);
 }
 
 #[test]
@@ -629,7 +712,7 @@ fn the_mouse_is_a_hand_only_on_what_you_can_click() {
 #[test]
 fn without_animations_cards_come_and_go_at_once_and_their_time_goes_by_in_seconds() {
     let mut shell = shell();
-    shell.settings.animations = Animations(false);
+    shell.settings.general.animations = false;
     settle(&mut shell);
     send(&mut shell, 1, note("one", SEVEN));
     // It's solid in the first picture, and all of its time is still there.
@@ -721,10 +804,29 @@ fn cards_are_on_the_side_of_the_bar_and_fit_their_text() {
 }
 
 #[test]
+fn cards_have_the_corners_of_the_menu_and_the_colours_of_the_theme() {
+    let mut shell = shell();
+    shell.settings.menu.corner_radius = 5;
+    shell.settings.theme.text_dim = oblio_settings::Color(0x112233);
+    send(&mut shell, 1, note("one", Lifetime::Stays));
+    wait(&mut shell, 1000);
+    let shows = &shell.screen.view(Thing::Notifications).unwrap().parts[0].shows;
+    assert!(matches!(shows[0].1, Shape::Box { radius: 5, .. }), "{:?}", shows[0]);
+    let colors = |of: Kind| {
+        shows.iter().filter_map(move |(_, shape)| match shape {
+            Shape::Text(_, kind, color) if *kind == of => Some(*color),
+            _ => None,
+        })
+    };
+    assert_eq!(colors(Kind::Tiny).collect::<Vec<_>>(), [Color(0xFF112233)], "who it's from");
+    assert_eq!(colors(Kind::Strong).collect::<Vec<_>>(), [drawn(shell.settings.theme.text)], "the title");
+}
+
+#[test]
 fn a_screen_that_shows_nothing_doesnt_stop_us() {
     let mut shell = shell();
     shell.screen.broken = true;
-    shell.settings.theme.background = Color(0xFF000000);
+    shell.settings.theme.background = oblio_settings::Color(0);
     settle(&mut shell);
     shell.screen.broken = false;
     settle(&mut shell);
@@ -747,7 +849,7 @@ fn whatever_happens() {
             shell.screen.open.iter().filter_map(|(thing, _, _, view)| Some((*thing, view.as_ref()?.size))).collect();
         let (thing, size) = there[roll(there.len() as u64) as usize];
         let at = (roll(size.0 as u64) as f64, roll(size.1 as u64) as f64);
-        match roll(23) {
+        match roll(24) {
             0..=3 => shell.hear(Event::Moves(thing, at)),
             4 => shell.hear(Event::Leaves),
             5 | 6 => shell.hear(Event::Press { button: [Button::Right, LEFT][roll(2) as usize], number: step }),
@@ -773,7 +875,11 @@ fn whatever_happens() {
             20 => shell.hear_app(Heard::Close(1 + roll(9) as u32)),
             21 => TIME.with(|time| time.set(time.get() + Duration::from_millis(roll(4000)))),
             15 => shell.settings.dock.edge = [Edge::Top, Edge::Left, Edge::Right, Edge::Bottom][roll(4) as usize],
-            17 => shell.settings.animations = Animations(roll(2) == 0),
+            17 => shell.settings.general.animations = roll(2) == 0,
+            22 => {
+                let tiles_new_windows = !shell.world.tiles_new_windows;
+                shell.the_world_is(World { tiles_new_windows, ..shell.world.clone() });
+            }
             _ => shell.settings.theme.text_size = 10 + roll(3) as i32,
         }
         // Sometimes more happens before the compositor answers.

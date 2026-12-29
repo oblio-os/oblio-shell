@@ -1,5 +1,7 @@
 use std::time::{Duration, Instant};
 
+use oblio_settings::Theme;
+
 use super::{
     bus::{End, Tell},
     card::{Card, Moment, WIDTH, time_length},
@@ -12,7 +14,6 @@ use crate::{
     picture::Color,
     surface::{Place, Shape, View},
     text::Text,
-    theme::Theme,
 };
 
 /// Between two cards, and from the edges of the screen.
@@ -102,7 +103,8 @@ impl Notifications {
             return;
         };
         shown.goes = Some((Motion::new(now, motion::GOES, self.animations), end));
-        if end == End::ByYou && !matches!(which, WhichNote::App(_)) {
+        // One that goes by itself says what happened, and that can happen again.
+        if end == End::ByYou && !matches!(which, WhichNote::App(_)) && shown.note.lifetime == Lifetime::Stays {
             self.closed.push((which, shown.note.clone()));
         }
     }
@@ -284,6 +286,30 @@ fn age(of: Duration) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn it_remembers_what_you_closed_only_when_that_stays_true() {
+        let (now, mut notifications) = (Instant::now(), Notifications::default());
+        for (lifetime, remembers) in [(Lifetime::Time(Duration::from_secs(3)), 0), (Lifetime::Stays, 1)] {
+            for title in ["one", "two"] {
+                let note = Note {
+                    app: String::new(),
+                    icon: None,
+                    title: title.into(),
+                    body: String::new(),
+                    most_lines: 1,
+                    picture: None,
+                    lifetime,
+                    is_urgent: false,
+                    opens: None,
+                    choices: Vec::new(),
+                };
+                notifications.keep(WhichNote::Settings, Some(note), now);
+                notifications.close(WhichNote::Settings, End::ByYou, now);
+                assert_eq!(notifications.closed.len(), remembers, "{lifetime:?}");
+            }
+        }
+    }
 
     #[test]
     fn it_says_how_long_ago_something_was() {

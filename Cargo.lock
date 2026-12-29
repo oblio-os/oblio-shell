@@ -539,14 +539,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "oblio-agreed"
+version = "0.1.0"
+dependencies = [
+ "rustix",
+]
+
+[[package]]
+name = "oblio-say"
+version = "0.1.0"
+
+[[package]]
+name = "oblio-settings"
+version = "0.1.0"
+dependencies = [
+ "rustix",
+ "toml_edit",
+]
+
+[[package]]
 name = "oblio-shell"
 version = "0.1.0"
 dependencies = [
  "cosmic-text",
+ "oblio-agreed",
+ "oblio-say",
+ "oblio-settings",
  "resvg",
  "rustix",
  "smithay-client-toolkit",
- "toml_edit",
  "wayland-scanner",
  "zbus",
 ]

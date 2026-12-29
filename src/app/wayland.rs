@@ -46,8 +46,7 @@ use super::{
 use crate::{
     hand::Button,
     line::{Hears, Line},
-    say::say,
-    surface::Surfaces,
+    surface::{Stretches, Surfaces},
     world::World,
 };
 
@@ -75,6 +74,7 @@ impl Wayland {
                 .map_err(|_| "we can't draw a bar here: only the shell that oblio-session starts can")?,
             XdgShell::bind(offers, queue)?,
             Shm::bind(offers, queue)?,
+            Stretches::new(offers, queue),
             queue.clone(),
         );
         Ok(Self {
@@ -122,8 +122,7 @@ impl Hears for Wayland {
     }
 
     fn the_world_is(&mut self, world: World) {
-        self.app.world = world;
-        self.app.round();
+        self.app.the_world_is(world);
     }
 }
 
@@ -214,7 +213,7 @@ impl SeatHandler for Wayland {
             _ => None,
         };
         if let Some(error) = failed {
-            say!("can't use the {new:?}: {error}");
+            oblio_say::say!("can't use the {new:?}: {error}");
         }
     }
 

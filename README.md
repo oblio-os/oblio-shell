@@ -4,7 +4,8 @@ What you see on Oblio besides windows. For now that's a background with a menu w
 
     ./try
 
-This builds the shell and the compositor, which has to be in the folder next to this one, and opens Oblio in a window.
+This builds the shell and the compositor, and opens Oblio in a window. The shell is built with a part of the compositor's code, so
+[oblio-compositor](https://github.com/oblio-os/oblio-compositor) has to be in the folder next to this one.
 
     ./try again
 
@@ -13,7 +14,7 @@ This builds what you changed and swaps it in while Oblio runs. Terminals and oth
 On a computer that runs Oblio you don't need `./try`: `oblio-desktop try` swaps your version into the desktop you're using, and
 `oblio-desktop official` goes back.
 
-The font, the colours and the text size are the ones in Oblio's settings file. The icons are from WhiteSur: see [icons](icons/README.md).
+The font, the colours and the text size are the ones in Oblio's settings file. The icons are from WhiteSur: see [assets/icons](assets/icons/README.md).
 
 To add something to the screen, start with [src/thing.rs](src/thing.rs): put it in the list, and the compiler says what's left to do. Which
 part does what is at the top of [src/main.rs](src/main.rs).

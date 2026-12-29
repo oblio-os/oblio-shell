@@ -1,3 +1,5 @@
+use oblio_settings::Theme;
+
 use super::note::{Choice, Lifetime, Note, Sign};
 use crate::{
     action::{Action, WhichNote},
@@ -5,7 +7,7 @@ use crate::{
     picture::{Area, Image},
     surface::{Part, Shape},
     text::{Kind, Style, Text},
-    theme::Theme,
+    theme::{card, danger, drawn, hover, thin_line},
 };
 
 pub const WIDTH: i32 = 372;
@@ -127,11 +129,11 @@ impl Card {
         let down = |area: Area| Area { y: area.y + now.y, ..area };
         let does = |action| (!now.is_going).then_some(action);
 
-        let line = if note.is_urgent { theme.danger().faded(0.6) } else { theme.line() };
+        let around = if note.is_urgent { danger().faded(0.6) } else { thin_line(theme) };
         // Windows are behind it, so nothing shines through.
-        let color = theme.surface.solid();
+        let color = drawn(theme.surface);
         let mut shows =
-            vec![(whole, Shape::Box { radius, color: color.faded(now.solid), line: line.faded(now.solid) })];
+            vec![(whole, Shape::Box { radius, color: color.faded(now.solid), line: around.faded(now.solid) })];
         let row = Area { x: ASIDE, y: ABOVE, width: WIDTH - 2 * ASIDE, height: TOP_ROW };
         let mut x = row.x;
         if let Some(sign) = &note.icon {
@@ -139,21 +141,21 @@ impl Card {
             shows.push((
                 down(area),
                 match sign {
-                    Sign::Ours(icon) => Shape::Icon(*icon, theme.accent.faded(now.solid)),
+                    Sign::Ours(icon) => Shape::Icon(*icon, drawn(theme.accent).faded(now.solid)),
                     Sign::Theirs(image) => Shape::Image(image.clone(), now.solid),
                 },
             ));
             x += SIGN + 8;
         }
         let from = Area { x, width: row.width - (x - row.x), ..row };
-        shows.push((down(from), Shape::Text(self.from.clone(), Kind::Tiny, theme.text_dim.faded(now.solid))));
+        shows.push((down(from), Shape::Text(self.from.clone(), Kind::Tiny, drawn(theme.text_dim).faded(now.solid))));
         shows.extend(self.texts.iter().map(|(area, words, kind)| {
-            let color = if *kind == Kind::Strong { theme.text } else { theme.text.faded(0.85) };
+            let color = if *kind == Kind::Strong { drawn(theme.text) } else { drawn(theme.text).faded(0.85) };
             (down(*area), Shape::Text(words.clone(), *kind, color.faded(now.solid)))
         }));
         shows.extend(self.picture.iter().flat_map(|(area, image)| {
             // You see this where the picture is see-through.
-            let color = theme.card(0.0).faded(now.solid);
+            let color = card(theme, 0.0).faded(now.solid);
             let behind = Shape::Box { radius: PICTURE_RADIUS, color, line: color.faded(0.0) };
             [(down(*area), behind), (down(*area), Shape::Image(image.clone(), now.solid))]
         }));
@@ -169,12 +171,12 @@ impl Card {
         let close =
             down(Area { x: WIDTH - ASIDE - CLOSE, y: ABOVE + (TOP_ROW - CLOSE) / 2, width: CLOSE, height: CLOSE });
         let closes = Action::CloseNote(which);
-        let behind = theme.hover(lit(closes)).faded(now.solid);
+        let behind = hover(theme, lit(closes)).faded(now.solid);
         parts.push(Part {
             area: close.and(seen),
             shows: vec![
                 (close, Shape::Box { radius: CLOSE / 2, color: behind, line: behind.faded(0.0) }),
-                (close, Shape::Icon(Icon::CLOSE, theme.text.faded(now.solid))),
+                (close, Shape::Icon(Icon::CLOSE, drawn(theme.text).faded(now.solid))),
             ],
             does: does(closes),
             menu: None,
@@ -183,13 +185,13 @@ impl Card {
         parts.extend(self.buttons.iter().enumerate().map(|(index, (area, choice))| {
             let area = down(*area);
             let chooses = Action::ChooseOnNote(which, index);
-            let color = theme.card(lit(chooses)).faded(now.solid);
+            let color = card(theme, lit(chooses)).faded(now.solid);
             let words = Area { x: area.x + IN_BUTTON, width: area.width - 2 * IN_BUTTON, ..area };
             Part {
                 area: area.and(seen),
                 shows: vec![
-                    (area, Shape::Box { radius: BUTTON / 2, color, line: theme.line().faded(now.solid) }),
-                    (words, Shape::Text(choice.text.clone(), Kind::Button, theme.text.faded(now.solid))),
+                    (area, Shape::Box { radius: BUTTON / 2, color, line: thin_line(theme).faded(now.solid) }),
+                    (words, Shape::Text(choice.text.clone(), Kind::Button, drawn(theme.text).faded(now.solid))),
                 ],
                 does: does(chooses),
                 menu: None,
@@ -207,10 +209,10 @@ pub fn time_length(radius: i32) -> i32 {
 /// It gets shorter to the left.
 fn time_left(part: f32, radius: i32, theme: &Theme, solid: f32) -> [(Area, Shape); 2] {
     let all = time_length(radius);
-    let shape = |color| Shape::Box { radius: TIME, color, line: theme.accent.faded(0.0) };
+    let shape = |color| Shape::Box { radius: TIME, color, line: drawn(theme.accent).faded(0.0) };
     let area = |width| Area { x: (WIDTH - all) / 2, y: 0, width, height: TIME };
     let left = (all as f32 * part.clamp(0.0, 1.0)).ceil() as i32;
-    [(area(all), shape(theme.line().faded(solid))), (area(left), shape(theme.accent.faded(solid)))]
+    [(area(all), shape(thin_line(theme).faded(solid))), (area(left), shape(drawn(theme.accent).faded(solid)))]
 }
 
 #[cfg(test)]
@@ -218,11 +220,12 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
+    use crate::theme::text_style;
 
     /// It has to look like it always did in Oblio, and these are the numbers of that. Only the line has more room now.
     #[test]
     fn everything_has_its_own_place_and_size() {
-        let mut text = Text::new(Theme::default().text_style());
+        let mut text = Text::new(text_style(&Theme::default()));
         let choice = Choice { name: "a".into(), text: "Not now".into() };
         let note = Note {
             app: "Mail".into(),

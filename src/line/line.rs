@@ -6,7 +6,6 @@ use smithay_client_toolkit::{
 use super::protocol::oblio_shell_v1::{Event, Kind, OblioShellV1, REQ_OPEN_DEFAULT_SINCE};
 use crate::{
     folders,
-    say::say,
     world::{Ask, World},
 };
 
@@ -31,7 +30,7 @@ impl Line {
     ) -> Self {
         let compositor = offers.bind(queue, 1..=OblioShellV1::interface().version, FromCompositor);
         if let Err(error) = &compositor {
-            say!("the compositor doesn't say which desktops there are: {error}");
+            oblio_say::say!("the compositor doesn't say which desktops there are: {error}");
         }
         Self { compositor: compositor.ok(), coming: World::default() }
     }
@@ -46,7 +45,7 @@ impl Line {
                 compositor.open_default(Kind::Terminal, folder.unwrap_or_default());
             }
             // To say a word that it doesn't know would be the end of us.
-            Ask::OpenTerminalOnDesktop => say!("this compositor is too old to open apps for us"),
+            Ask::OpenTerminalOnDesktop => oblio_say::say!("this compositor is too old to open apps for us"),
         }
     }
 
@@ -56,6 +55,7 @@ impl Line {
             Event::Desktops { count } => self.coming.desktops = count,
             Event::OnScreen { desktop } => self.coming.on_screen = desktop,
             Event::Mistakes { text } => self.coming.mistakes = text,
+            Event::TilesNewWindows { yes } => self.coming.tiles_new_windows = yes == 1,
             Event::Done => return Some(self.coming.clone()),
         }
         None
@@ -84,18 +84,11 @@ mod tests {
         assert_eq!(line.hear(Event::OnScreen { desktop: 2 }), None);
         let mistakes = String::from("line 3: no");
         assert_eq!(line.hear(Event::Mistakes { text: mistakes.clone() }), None);
-        let world = World { desktops: 5, on_screen: 2, mistakes };
+        assert_eq!(line.hear(Event::TilesNewWindows { yes: 1 }), None);
+        let world = World { desktops: 5, on_screen: 2, tiles_new_windows: true, mistakes };
         assert_eq!(line.hear(Event::Done), Some(world.clone()));
         // Only what's different comes, and the rest stays.
         assert_eq!(line.hear(Event::OnScreen { desktop: 3 }), None);
         assert_eq!(line.hear(Event::Done), Some(World { on_screen: 3, ..world }));
-    }
-
-    /// Its home is there. With two that differ, we'd say things that the other one doesn't understand.
-    #[test]
-    fn we_and_the_compositor_have_the_same_words() {
-        let theirs = "../oblio-compositor/crates/oblio-compositor/src/shell/oblio-shell.xml";
-        let theirs = std::fs::read_to_string(theirs).expect("the compositor has to be in the folder next to this one");
-        assert!(include_str!("oblio-shell.xml") == theirs, "copy the compositor's oblio-shell.xml to src/line");
     }
 }

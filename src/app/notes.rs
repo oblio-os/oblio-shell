@@ -1,20 +1,37 @@
 // Notifications: what the shell itself has to say, what apps want, and what's around the cards.
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
+
+use oblio_settings::Edge;
 
 use super::app::App;
 use crate::{
     action::WhichNote,
     icon::Icon,
+    motion::Animations,
     notifications::{Around, End, Heard, Lifetime, Note, Sign, Tell},
-    surface::{Edge, Screen},
+    surface::Screen,
     thing::Thing,
+    world::World,
 };
 
 /// Your settings file can have a lot of mistakes, and each can take two lines.
 const MOST_LINES: usize = 12;
 
+/// How long you see which mode a desktop has now. It's only about what you just did.
+const MODE_TIME: Duration = Duration::from_secs(3);
+
 impl<S: Screen> App<S> {
+    /// The compositor said how it is now.
+    pub fn the_world_is(&mut self, now: World) {
+        self.time();
+        let before = std::mem::replace(&mut self.world, now);
+        if self.world.has_another_mode_than(&before) {
+            self.notifications.show(WhichNote::Mode, mode(&self.world), self.now);
+        }
+        self.round();
+    }
+
     /// An app wants something with one of its own.
     pub fn hear_app(&mut self, heard: Heard) {
         let now = self.time();
@@ -42,7 +59,7 @@ impl<S: Screen> App<S> {
             room: self.room(),
             at_bottom: self.notes_at_bottom(),
             radius: self.settings.menu.corner_radius,
-            animations: self.settings.animations,
+            animations: Animations(self.settings.general.animations),
         };
         self.notifications.settle(&around, &mut self.text);
     }
@@ -58,6 +75,27 @@ impl<S: Screen> App<S> {
         let panels = [&self.settings.bar, &self.settings.dock].into_iter();
         let taken = panels.filter(|panel| panel.show && !panel.edge.is_on_a_side()).map(|panel| panel.size);
         screen - taken.sum::<i32>()
+    }
+}
+
+/// How new windows arrive on this desktop from now on.
+fn mode(world: &World) -> Note {
+    let (icon, title, does) = if world.tiles_new_windows {
+        (Icon::TILED, "Tiled windows", "share the screen side by side")
+    } else {
+        (Icon::FLOATING, "Floating windows", "move freely")
+    };
+    Note {
+        app: "Windows".into(),
+        icon: Some(Sign::Ours(icon)),
+        title: title.into(),
+        body: format!("Desktop {}: new windows {does}", world.on_screen),
+        most_lines: 2,
+        picture: None,
+        lifetime: Lifetime::Time(MODE_TIME),
+        is_urgent: false,
+        opens: None,
+        choices: Vec::new(),
     }
 }
 

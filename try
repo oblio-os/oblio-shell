@@ -3,6 +3,8 @@
 # Build what changed and swap it in while it runs:  ./try again     (terminals and other Qt 6 apps stay open)
 set -e
 here=$(dirname "$(readlink -f "$0")")
+[ -f "$here/../oblio-compositor/crates/oblio-settings/Cargo.toml" ] ||
+    { echo "The shell needs oblio-compositor in the folder next to this one. Get it with git clone, or a newer one with git pull." >&2; exit 1; }
 (cd "$here" && cargo build)
 cd "$here/../oblio-compositor" && cargo build
 

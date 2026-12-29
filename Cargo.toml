@@ -7,10 +7,13 @@ license = "GPL-3.0-or-later"
 [dependencies]
 cosmic-text = "0.19"
 resvg = { version = "0.51", default-features = false }
-rustix = { version = "1", features = ["fs", "thread"] }
+# What we share with the compositor. It's in the other repository, so the two folders have to be next to each other.
+oblio-agreed = { path = "../oblio-compositor/crates/oblio-agreed" }
+oblio-say = { path = "../oblio-compositor/crates/oblio-say" }
+oblio-settings = { path = "../oblio-compositor/crates/oblio-settings" }
+rustix = { version = "1", features = ["thread"] }
 smithay-client-toolkit = { version = "0.21", default-features = false, features = ["calloop", "xkbcommon"] }
-toml_edit = "0.25"
-# Makes our own words for the compositor out of `src/line/oblio-shell.xml`.
+# Makes our own words for the compositor out of the compositor's `oblio-shell.xml`.
 wayland-scanner = "0.31"
 # Apps show notifications through it.
 zbus = { version = "6.9.0", default-features = false, features = ["core", "default-rt", "service"] }
@@ -22,9 +25,14 @@ opt-level = 1
 [profile.dev.package."*"]
 opt-level = 3
 
+# A smaller program, for a longer build. Only packages are built like this.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+
 # On purpose: a folder's main thing has the same name as the folder, like menu/menu.rs.
 [lints.clippy]
 module_inception = "allow"
-# These stop the program when they can't write, like on a full disk. `say!` goes on.
+# These stop the program when they can't write, like on a full disk. `say!` from oblio-say goes on.
 print_stderr = "deny"
 print_stdout = "deny"

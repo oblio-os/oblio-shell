@@ -1,5 +1,8 @@
 use std::{error::Error, sync::mpsc::Sender, time::Instant};
 
+use oblio_agreed::Line;
+use oblio_say::say;
+use oblio_settings::{Arrangement, News, SettingsFile};
 use smithay_client_toolkit::reexports::{
     calloop::{
         EventLoop, Interest, LoopHandle, Mode, PostAction,
@@ -13,9 +16,6 @@ use smithay_client_toolkit::reexports::{
 use super::wayland::Wayland;
 use crate::{
     notifications::{self, Tell},
-    say::say,
-    session::Line,
-    settings::{self, News, Settings},
     surface::Screen,
     thing::Thing,
 };
@@ -31,13 +31,14 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     // First the mouse and the keyboard, then something to see. The compositor says only once that the mouse is on it, and whoever isn't
     // listening yet misses that.
     messages.roundtrip(&mut shell)?;
-    read_settings(&mut shell);
+    let file = SettingsFile::yours();
+    read_settings(&mut shell, &file);
     shell.app.round();
 
     // Sleep until the compositor says something, or until the settings change.
     let mut events: EventLoop<Wayland> = EventLoop::try_new()?;
     WaylandSource::new(connection, messages).insert(events.handle()).map_err(|failed| failed.error)?;
-    if let Err(error) = watch_settings(&events.handle()) {
+    if let Err(error) = watch_settings(&events.handle(), file) {
         say!("settings: changes only show after a restart: {error}");
     }
     let apps = listen_to_apps(&events.handle())?;
@@ -71,22 +72,23 @@ fn listen_to_apps(on: &LoopHandle<'static, Wayland>) -> Result<Sender<Tell>, Box
     Ok(notifications::listen(move |heard| _ = sender.send(heard)))
 }
 
-/// The settings file is new or changed. With a mistake in it, everything stays as it was.
-fn read_settings(shell: &mut Wayland) {
-    match Settings::read(&shell.app.settings) {
-        Ok(new) => shell.app.settings = new,
-        Err(error) => say!("settings: {error}"),
+/// The settings file is new or changed. The compositor reads it too, and tells us what's wrong in it. How windows are arranged is only for the
+/// compositor.
+fn read_settings(shell: &mut Wayland, file: &SettingsFile) {
+    let (new, _) = file.read(&shell.app.settings, &Arrangement::default());
+    if let Some((settings, _)) = new {
+        shell.app.settings = settings;
     }
 }
 
-fn watch_settings(on: &LoopHandle<'static, Wayland>) -> Result<(), Box<dyn Error>> {
-    let read = |_, news: &mut NoIoDrop<News>, shell: &mut Wayland| {
+fn watch_settings(on: &LoopHandle<'static, Wayland>, file: SettingsFile) -> Result<(), Box<dyn Error>> {
+    let news = file.watch()?;
+    let read = move |_, news: &mut NoIoDrop<News>, shell: &mut Wayland| {
         if news.is_about_settings() {
-            read_settings(shell);
+            read_settings(shell, &file);
         }
         Ok(PostAction::Continue)
     };
-    on.insert_source(Generic::new(settings::watch()?, Interest::READ, Mode::Level), read)
-        .map_err(|failed| failed.error)?;
+    on.insert_source(Generic::new(news, Interest::READ, Mode::Level), read).map_err(|failed| failed.error)?;
     Ok(())
 }

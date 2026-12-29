@@ -1,15 +1,17 @@
 use std::time::Instant;
 
+use oblio_say::Trouble;
+use oblio_settings::Settings;
+
 use crate::{
     action::Action,
     hand::Hand,
     menu::Menu,
-    motion::Glow,
+    motion::{Animations, Glow},
     notifications::Notifications,
-    say::Trouble,
-    settings::Settings,
     surface::Screen,
     text::Text,
+    theme::text_style,
     thing::Thing,
     world::{Ask, World},
 };
@@ -46,7 +48,7 @@ impl<S: Screen> App<S> {
             notifications: Notifications::default(),
             hand: Hand::default(),
             glow: Glow::default(),
-            text: Text::new(settings.theme.text_style()),
+            text: Text::new(text_style(&settings.theme)),
             settings,
             world: World::default(),
             asks: Vec::new(),
@@ -76,12 +78,12 @@ impl<S: Screen> App<S> {
 
     /// The rules. They hold after everything that happens, and nobody has to think of them.
     fn settle(&mut self) {
-        self.text.choose(self.settings.theme.text_style());
+        self.text.choose(text_style(&self.settings.theme));
         self.settle_notifications();
         let there = Thing::ALL.map(|thing| self.place(thing).map(|_| thing));
         self.menu.stays_if(self.text.style(), |thing| there.contains(&Some(thing)));
         self.hand.look(|thing| self.screen.view(thing));
-        self.glow.is_on(self.does(Thing::Notifications), self.now, self.settings.animations);
+        self.glow.is_on(self.does(Thing::Notifications), self.now, Animations(self.settings.general.animations));
     }
 
     /// The mouse is on something that you can click.

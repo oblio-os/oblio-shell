@@ -15,6 +15,9 @@
 //! - `app` connects all of them. None of them can see it.
 //! - `action` and `thing` are two lists that they share: what you can ask, and what there is.
 //!
+//! What we share with the compositor is in its repository, as crates: `oblio-settings` knows the settings file, `oblio-say` says what's wrong,
+//! and `oblio-agreed` is how we tell `oblio-session` that we work.
+//!
 //! For something new on the screen, start with `thing.rs`.
 //!
 //! `boundaries.rs` checks this with the other tests.
@@ -34,9 +37,6 @@ mod motion;
 mod notifications;
 mod panel;
 mod picture;
-mod say;
-mod session;
-mod settings;
 mod surface;
 mod text;
 mod theme;
@@ -51,7 +51,7 @@ fn main() -> ExitCode {
     match app::run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            say::say!("oblio-shell: {error}");
+            oblio_say::say!("oblio-shell: {error}");
             ExitCode::FAILURE
         }
     }

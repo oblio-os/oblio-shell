@@ -2,6 +2,7 @@
 
 use std::{error::Error, rc::Rc};
 
+use oblio_settings::Edge;
 use smithay_client_toolkit::{
     compositor::{CompositorState, SurfaceData},
     reexports::{
@@ -9,6 +10,7 @@ use smithay_client_toolkit::{
             Dispatch, QueueHandle,
             protocol::{wl_seat::WlSeat, wl_surface::WlSurface},
         },
+        protocols::wp::viewporter::client::wp_viewport::WpViewport,
         protocols::xdg::shell::client::{
             xdg_popup::XdgPopup,
             xdg_positioner::{Anchor as Corner, ConstraintAdjustment, Gravity},
@@ -27,7 +29,11 @@ use smithay_client_toolkit::{
     shm::Shm,
 };
 
-use super::{Edge, Place, Screen, View, sheet::Sheets};
+use super::{
+    Place, Screen, View,
+    sheet::Sheets,
+    stretch::{Silent, Stretch, Stretches},
+};
 use crate::{text::Text, thing::Thing};
 
 /// Whoever hears what the compositor says about them.
@@ -36,6 +42,7 @@ pub trait Listener:
     + Dispatch<ZwlrLayerSurfaceV1, LayerSurfaceData>
     + Dispatch<XdgSurface, PopupData>
     + Dispatch<XdgPopup, PopupData>
+    + Dispatch<WpViewport, Silent>
     + 'static
 {
 }
@@ -45,6 +52,7 @@ impl<L> Listener for L where
         + Dispatch<ZwlrLayerSurfaceV1, LayerSurfaceData>
         + Dispatch<XdgSurface, PopupData>
         + Dispatch<XdgPopup, PopupData>
+        + Dispatch<WpViewport, Silent>
         + 'static
 {
 }
@@ -56,6 +64,8 @@ pub struct Surfaces<L> {
     pub layers: LayerShell,
     pub popups: XdgShell,
     pub shm: Shm,
+    /// Without it, everything is drawn in its real size.
+    pub stretches: Option<Stretches>,
     /// Who hears about them.
     pub listener: QueueHandle<L>,
     /// Whose clicks can open a popup.
@@ -74,6 +84,8 @@ struct Open {
     drawn: Option<Rc<View>>,
     /// What it's drawn on. The background doesn't keep them: it's as big as the screen, and never changes a bit at a time.
     sheets: Sheets,
+    /// While it's only one colour.
+    stretch: Option<Stretch>,
     /// Where it was, when it went to another edge. This stays until the new one is drawn, so the windows move only once.
     before: Option<LayerSurface>,
 }
@@ -90,9 +102,10 @@ impl<L: Listener> Surfaces<L> {
         layers: LayerShell,
         popups: XdgShell,
         shm: Shm,
+        stretches: Option<Stretches>,
         listener: QueueHandle<L>,
     ) -> Self {
-        Self { makes, layers, popups, shm, listener, seat: None, open: Vec::new() }
+        Self { makes, layers, popups, shm, stretches, listener, seat: None, open: Vec::new() }
     }
 
     pub fn thing(&self, surface: &WlSurface) -> Option<Thing> {
@@ -162,7 +175,16 @@ impl<L: Listener> Screen for Surfaces<L> {
             _ => old.before,
         });
         let role = self.make(thing, place)?;
-        self.open.push(Open { thing, place, role, room: None, drawn: None, sheets: Sheets::default(), before });
+        self.open.push(Open {
+            thing,
+            place,
+            role,
+            room: None,
+            drawn: None,
+            sheets: Sheets::default(),
+            stretch: None,
+            before,
+        });
         Ok(None)
     }
 
@@ -178,7 +200,17 @@ impl<L: Listener> Screen for Surfaces<L> {
         // Together with the picture, so a panel and its room always change at the same time.
         open.role.ask_for(open.place);
         let (view, surface) = (Rc::new(view), open.role.surface());
-        open.sheets.draw(&view, text, &self.shm)?.attach_to(surface)?;
+        let stretches = self.stretches.as_ref().filter(|_| view.is_one_color());
+        open.stretch =
+            stretches.map(|stretches| open.stretch.take().unwrap_or_else(|| stretches.on(surface, &self.listener)));
+        let sheet = match &open.stretch {
+            Some(stretch) => {
+                stretch.to(view.size);
+                Rc::new(view.one_pixel())
+            }
+            None => view.clone(),
+        };
+        open.sheets.draw(&sheet, text, &self.shm)?.attach_to(surface)?;
         for area in view.different(open.drawn.as_deref()) {
             surface.damage_buffer(area.x, area.y, area.width, area.height);
         }

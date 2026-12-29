@@ -8,8 +8,9 @@
 #   oblio-desktop stop       end it, with everything that's open in it
 #
 # To work on the desktop itself:
-#   oblio-desktop try [FOLDER]    build oblio-compositor and oblio-shell from FOLDER (~/oblio), or the one that's there,
-#                                 and use them from now on. If they don't work, the last ones that did come back
+#   oblio-desktop try [FOLDER]    build oblio-compositor and oblio-shell from FOLDER (~/oblio), or only the compositor if
+#                                 there's no shell, and use them from now on. If they don't work, the last ones that
+#                                 did come back
 #   oblio-desktop official        use the ones that came with Oblio again. Your code stays where it is
 
 official=/usr/libexec/oblio
@@ -127,6 +128,13 @@ go_back() {
 
 build() {
     command -v cargo >/dev/null || die "Rust isn't installed, and that's what they're made with."
+    # The shell reads the settings with a part of the compositor's code. Cargo says that in a way that nobody understands.
+    if [ -f "$1/oblio-shell/Cargo.toml" ] && [ ! -f "$1/oblio-compositor/crates/oblio-settings/Cargo.toml" ]; then
+        if [ -d "$1/oblio-compositor" ]; then
+            die "Your oblio-shell needs a newer oblio-compositor. Get it with git pull in $1/oblio-compositor. Nothing changed."
+        fi
+        die "oblio-shell needs oblio-compositor in the folder next to it. Get it there with git clone. Nothing changed."
+    fi
     found=
     for repo in oblio-compositor oblio-shell; do
         [ -f "$1/$repo/Cargo.toml" ] || continue

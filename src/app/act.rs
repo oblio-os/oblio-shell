@@ -92,7 +92,7 @@ impl<S: Screen> App<S> {
             Action::OpenNote(which) => self.notifications.open(which, self.now),
             Action::ChooseOnNote(which, button) => self.notifications.choose(which, button, self.now),
             Action::Ask(ask) => self.asks.push(ask),
-            Action::NotYet(what) => crate::say::say!("{what}: this doesn't do anything yet"),
+            Action::NotYet(what) => oblio_say::say!("{what}: this doesn't do anything yet"),
         }
     }
 }

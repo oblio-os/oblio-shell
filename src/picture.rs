@@ -156,11 +156,6 @@ impl<'a> Picture<'a> {
 }
 
 impl Color {
-    /// The same one, with nothing shining through.
-    pub fn solid(self) -> Self {
-        Self(self.0 | 0xFF00_0000)
-    }
-
     /// This part as solid as it is, from 0 to 1. For something that comes or goes.
     pub fn faded(self, part: f32) -> Self {
         let solid = ((self.0 >> 24) as f32 * part.clamp(0.0, 1.0)).round() as u32;

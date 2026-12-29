@@ -1,9 +1,11 @@
+use oblio_settings::Theme;
+
 use crate::{
     action::Action,
     panel,
     picture::{Area, Color},
     surface::{Part, Shape, View},
-    theme::Theme,
+    theme::{drawn, faint},
     world::{Ask, World},
 };
 
@@ -30,7 +32,7 @@ pub fn view(theme: &Theme, world: &World, on: Option<usize>, size: (i32, i32)) -
         let start = end;
         let from = if index == 0 { gap * 2 } else { start + gap / 2 };
         end = from + length + gap - gap / 2;
-        let color = if is_seen { theme.accent } else { theme.faint(DOT[usize::from(on == Some(index))]) };
+        let color = if is_seen { drawn(theme.accent) } else { faint(theme, DOT[usize::from(on == Some(index))]) };
         let shape = Shape::Box { radius: dot, color, line: Color(0) };
         Part {
             area: area(start, end - start, 0, thickness),

@@ -6,10 +6,12 @@
 mod place;
 mod screen;
 mod sheet;
+mod stretch;
 mod surfaces;
 mod view;
 
-pub use place::{Edge, Place};
+pub use place::Place;
 pub use screen::Screen;
+pub use stretch::Stretches;
 pub use surfaces::Surfaces;
 pub use view::{Part, Shape, View};

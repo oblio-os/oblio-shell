@@ -1,3 +1,5 @@
+use oblio_settings::Edge;
+
 use crate::thing::Thing;
 
 /// Where something goes. The compositor does the rest.
@@ -12,21 +14,6 @@ pub enum Place {
     /// Over another one, with its top left corner here. Without room, it opens to the other side, or moves until it fits. It gets the
     /// keyboard, and closes when you click somewhere else. That's only allowed right after a click, so this says which one it was.
     Over { thing: Thing, at: (i32, i32), size: (i32, i32), click: u32 },
-}
-
-/// An edge of the screen.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Edge {
-    Top,
-    Bottom,
-    Left,
-    Right,
-}
-
-impl Edge {
-    pub fn is_on_a_side(self) -> bool {
-        matches!(self, Self::Left | Self::Right)
-    }
 }
 
 impl Place {

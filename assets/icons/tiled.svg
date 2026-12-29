@@ -1,0 +1,5 @@
+<svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+ <!-- One tall tile, and two above each other next to it. Every line is on whole pixels. -->
+ <rect x="1.5" y="1.5" width="13" height="13" rx="2" fill="none" stroke="#363636"/>
+ <path d="M9.5 2V14M9.5 7.5H14" fill="none" stroke="#363636"/>
+</svg>

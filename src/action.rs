@@ -36,6 +36,8 @@ pub enum WhichMenu {
 pub enum WhichNote {
     /// What's wrong in the settings file.
     Settings,
+    /// You switched the mode of a desktop.
+    Mode,
     /// From an app, with the number that we gave it.
     App(u32),
 }

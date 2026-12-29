@@ -1,7 +1,8 @@
+use oblio_settings::{PanelSettings, Theme};
+
 use crate::{
-    settings::PanelSettings,
     surface::{Place, Shape, View},
-    theme::Theme,
+    theme::drawn,
 };
 
 /// A strip along a whole edge of the screen: the bar, or the dock. Nothing when it's switched off.
@@ -11,5 +12,5 @@ pub fn place(settings: &PanelSettings) -> Option<Place> {
 
 /// Without anything on it.
 pub fn view(theme: &Theme, size: (i32, i32)) -> View {
-    View { size, back: Shape::Fill(theme.surface), parts: Vec::new() }
+    View { size, back: Shape::Fill(drawn(theme.surface)), parts: Vec::new() }
 }

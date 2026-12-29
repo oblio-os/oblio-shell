@@ -17,7 +17,6 @@ use super::{
     note::{Choice, Lifetime, Note, Sign},
     pictures,
 };
-use crate::say::say;
 
 const NAME: &str = "org.freedesktop.Notifications";
 const PATH: &str = "/org/freedesktop/Notifications";
@@ -60,11 +59,11 @@ pub fn listen(hear: impl Fn(Heard) + Send + Sync + 'static) -> Sender<Tell> {
     let (tell, tells) = channel();
     let started = thread::Builder::new().name("notifications".into()).spawn(move || {
         if let Err(error) = serve(hear, &tells) {
-            say!("apps can't show notifications: {error}");
+            oblio_say::say!("apps can't show notifications: {error}");
         }
     });
     if let Err(error) = started {
-        say!("apps can't show notifications: {error}");
+        oblio_say::say!("apps can't show notifications: {error}");
     }
     tell
 }
@@ -89,7 +88,7 @@ fn serve(hear: impl Fn(Heard) + Send + Sync + 'static, tells: &Receiver<Tell>) -
             }
         };
         if let Err(error) = told {
-            say!("an app doesn't hear about its notification: {error}");
+            oblio_say::say!("an app doesn't hear about its notification: {error}");
         }
     }
     Ok(())
